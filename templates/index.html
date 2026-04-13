@@ -1,0 +1,114 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+<title>Guess the Number</title>
+<style>
+body{background:black;color:white;text-align:center;font-family:Arial;}
+.card{width:420px;margin:auto;margin-top:60px;padding:25px;border-radius:15px;box-shadow:0 0 20px white;}
+input,button{padding:10px;border-radius:10px;border:none;margin:5px;}
+</style>
+</head>
+<body>
+
+<div class="card">
+<h2>🎯 Guess the Number (2 Players)</h2>
+
+<div id="menu">
+<button onclick="createRoom()">Create Room</button><br>
+<input id="roomCode" placeholder="Room Code">
+<button onclick="joinRoom()">Join Room</button>
+<p id="info"></p>
+</div>
+
+<div id="setup" style="display:none">
+<h3>Set your secret number</h3>
+<input id="secret" type="number" min="1" max="100">
+<button onclick="setNumber()">Lock</button>
+</div>
+
+<div id="game" style="display:none">
+<h3 id="turnText"></h3>
+<input id="guess" type="number" min="1" max="100">
+<button onclick="makeGuess()">Guess</button>
+<p id="result"></p>
+</div>
+
+</div>
+
+<script>
+let room="", player="";
+
+async function createRoom(){
+let res = await fetch("/create_room",{method:"POST"});
+let data = await res.json();
+room=data.room; player=data.player;
+document.getElementById("info").innerText="Room: "+room+" (You are P1)";
+document.getElementById("setup").style.display="block";
+}
+
+async function joinRoom(){
+room=document.getElementById("roomCode").value;
+let res = await fetch("/join_room",{
+method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify({room})
+});
+let data = await res.json();
+if(data.status=="joined"){
+player=data.player;
+document.getElementById("info").innerText="Joined! You are P2";
+document.getElementById("setup").style.display="block";
+}else alert("Failed");
+}
+
+async function setNumber(){
+let num=document.getElementById("secret").value;
+await fetch("/set_number",{
+method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify({room,player,number:num})
+});
+document.getElementById("secret").value=""; // clear input
+alert("Waiting for other player...");
+checkStart();
+}
+
+async function checkStart(){
+setInterval(()=>{
+fetch("/guess",{method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify({room,player,guess:1})
+})
+},2000);
+document.getElementById("setup").style.display="none";
+document.getElementById("game").style.display="block";
+}
+
+async function makeGuess(){
+let g=document.getElementById("guess").value;
+let res=await fetch("/guess",{
+method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify({room,player,guess:g})
+});
+let data=await res.json();
+
+if(data.result=="wait"){
+document.getElementById("result").innerText="Wait your turn!";
+return;
+}
+
+document.getElementById("guess").value=""; // clear input
+
+if(data.result=="higher") document.getElementById("result").innerText="Higher!";
+if(data.result=="lower") document.getElementById("result").innerText="Lower!";
+if(data.result=="correct") document.getElementById("result").innerText="Correct! "+data.number;
+if(data.result=="lost") document.getElementById("result").innerText="You lost! "+data.number;
+
+document.getElementById("turnText").innerText="Turn: "+data.turn;
+}
+</script>
+
+</body>
+</html>
